@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Presentation Generation Agent - Multi-Agent LangGraph RAG Studio</title>
+    <!-- Modern Typography: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="dark-theme">
+    <div class="app-wrapper">
+        <!-- Top Navigation Header -->
+        <header class="main-header">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>SlideGen AI</h1>
+                    <span class="badge-tag">LangGraph & RAG Engine</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="model-badge">
+                    <i class="fa-solid fa-brain"></i>
+                    <span id="currentModelTag">LiteLLM: Multi-Agent</span>
+                </div>
+                <a href="#quickStart" class="btn btn-secondary btn-sm"><i class="fa-solid fa-book"></i> Docs</a>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Container -->
+        <main class="dashboard-container">
+            <!-- Left Panel: Document Upload & Control Settings -->
+            <section class="control-panel glass-card">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-file-pdf"></i> Document Ingestion</h2>
+                    <p class="subtitle">Upload one or more PDF documents to generate presentation</p>
+                </div>
+
+                <!-- Drag & Drop Upload Zone -->
+                <div class="upload-zone" id="uploadZone">
+                    <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" hidden>
+                    <div class="upload-content" id="uploadContent">
+                        <div class="upload-icon">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <h3>Drag & Drop PDF here</h3>
+                        <p>or <button type="button" class="link-btn" id="browseFileBtn">browse file</button></p>
+                        <span class="file-hint">Supports reports, research papers, decks up to 50MB</span>
+                    </div>
+                    <div class="file-loaded-view hidden" id="fileLoadedView">
+                        <div class="file-info-badge">
+                            <i class="fa-solid fa-file-pdf pdf-icon"></i>
+                            <div class="file-details">
+                                <strong id="loadedFileName">document.pdf</strong>
+                                <span id="loadedFileMeta">0 Pages | 0 Chunks</span>
+                            </div>
+                            <button class="icon-btn remove-file-btn" onclick="resetFileSelection(event)"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Generation Settings -->
+                <div class="settings-group">
+                    <label for="numSlidesSelect"><i class="fa-solid fa-layer-group"></i> Number of Slides</label>
+                    <select id="numSlidesSelect" class="custom-select">
+                        <option value="5">5 Slides (Quick Summary)</option>
+                        <option value="7" selected>7 Slides (Standard Executive Brief)</option>
+                        <option value="10">10 Slides (Detailed Analysis)</option>
+                        <option value="12">12 Slides (Deep-Dive Pitch Deck)</option>
+                    </select>
+                </div>
+
+                <div class="settings-group">
+                    <label><i class="fa-solid fa-palette"></i> Presentation Theme</label>
+                    <div class="theme-grid" id="themeGrid">
+                        <div class="theme-card active" data-theme="modern_dark">
+                            <div class="theme-preview modern-dark-prev"></div>
+                            <span>Modern Dark</span>
+                        </div>
+                        <div class="theme-card" data-theme="corporate_navy">
+                            <div class="theme-preview corporate-navy-prev"></div>
+                            <span>Corporate Navy</span>
+                        </div>
+                        <div class="theme-card" data-theme="emerald_tech">
+                            <div class="theme-preview emerald-tech-prev"></div>
+                            <span>Emerald Tech</span>
+                        </div>
+                        <div class="theme-card" data-theme="warm_minimalist">
+                            <div class="theme-preview warm-minimal-prev"></div>
+                            <span>Warm Minimal</span>
+                        </div>
+                        <div class="theme-card" data-theme="cyber_neon">
+                            <div class="theme-preview cyber-neon-prev"></div>
+                            <span>Cyber Neon</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <label for="llmSelect"><i class="fa-solid fa-microchip"></i> LLM Provider</label>
+                    <select id="llmSelect" class="custom-select">
+                        <option value="gpt-4o-mini" selected>OpenAI (gpt-4o-mini)</option>
+                        <option value="claude-3-5-sonnet">Anthropic (claude-3-5-sonnet)</option>
+                        <option value="groq/llama-3.3-70b-versatile">Groq (llama-3.3-70b)</option>
+                        <option value="ollama/llama3">Local Ollama (llama3)</option>
+                    </select>
+                </div>
+
+                <!-- Primary Action Button -->
+                <button id="generateBtn" class="btn btn-primary btn-block glow-btn" disabled onclick="handleStartGeneration()">
+                    <i class="fa-solid fa-bolt"></i> Generate Presentation Outline
+                </button>
+            </section>
+
+            <!-- Right Panel: Agent Pipeline Monitor & Presentation Studio -->
+            <section class="studio-panel glass-card">
+                <!-- Agent Pipeline Progress Bar -->
+                <div class="pipeline-header">
+                    <div class="pipeline-title">
+                        <h2><i class="fa-solid fa-network-wired"></i> LangGraph Agent Pipeline</h2>
+                        <span id="pipelineStepLabel" class="step-status-tag">Ready</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Agent Status Node Flow Visualizer -->
+                <div class="agent-nodes-flow">
+                    <div class="node-item" id="node-doc_parser">
+                        <div class="node-icon"><i class="fa-solid fa-file-code"></i></div>
+                        <span>Doc & RAG</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-planner">
+                        <div class="node-icon"><i class="fa-solid fa-sitemap"></i></div>
+                        <span>Planner</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-content">
+                        <div class="node-icon"><i class="fa-solid fa-pen-nib"></i></div>
+                        <span>Content</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-research">
+                        <div class="node-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+                        <span>Fact Check</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-image">
+                        <div class="node-icon"><i class="fa-solid fa-image"></i></div>
+                        <span>Diagrams</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-design">
+                        <div class="node-icon"><i class="fa-solid fa-paint-brush"></i></div>
+                        <span>Design</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-reviewer">
+                        <div class="node-icon"><i class="fa-solid fa-check-double"></i></div>
+                        <span>Reviewer</span>
+                    </div>
+                    <div class="node-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="node-item" id="node-pptx">
+                        <div class="node-icon"><i class="fa-solid fa-file-powerpoint"></i></div>
+                        <span>PPTX Render</span>
+                    </div>
+                </div>
+
+                <!-- Tabs: Outline Editor vs Slide Visual Cards -->
+                <div class="tab-navigation">
+                    <button class="tab-btn active" id="tabOutlineBtn" onclick="switchTab('outline')">
+                        <i class="fa-solid fa-list-check"></i> Slide Outline Editor
+                    </button>
+                    <button class="tab-btn" id="tabSlidesBtn" onclick="switchTab('slides')">
+                        <i class="fa-solid fa-display"></i> Slide Studio & Preview
+                    </button>
+                    <button class="tab-btn" id="tabLogsBtn" onclick="switchTab('logs')">
+                        <i class="fa-solid fa-terminal"></i> Agent Logs
+                    </button>
+                </div>
+
+                <!-- Tab Content: Outline Editor -->
+                <div class="tab-content active" id="outlineTabContent">
+                    <div class="outline-empty-state" id="outlineEmptyState">
+                        <i class="fa-solid fa-file-arrow-up placeholder-icon"></i>
+                        <h3>No Document Uploaded Yet</h3>
+                        <p>Upload a PDF document on the left panel to trigger the Planner Agent and review slide outline.</p>
+                    </div>
+
+                    <div class="outline-editor-view hidden" id="outlineEditorView">
+                        <div class="outline-bar">
+                            <h3 id="outlineTitle">Presentation Slide Outline</h3>
+                            <button class="btn btn-secondary btn-sm" onclick="addNewSlideToOutline()">
+                                <i class="fa-solid fa-plus"></i> Add Slide
+                            </button>
+                        </div>
+                        <div class="outline-items-list" id="outlineItemsList">
+                            <!-- Dynamic Outline Items Inserted Here -->
+                        </div>
+                        <div class="outline-actions">
+                            <button id="approveOutlineBtn" class="btn btn-success glow-btn" onclick="handleApproveOutlineAndGenerate()">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Approve Outline & Draft Slide Content
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab Content: Slide Studio & Quality Audit Review -->
+                <div class="tab-content" id="slidesTabContent">
+                    <!-- Quality Audit Report Card -->
+                    <div class="review-audit-card hidden" id="reviewAuditCard">
+                        <div class="audit-header">
+                            <div class="score-badge" id="auditScoreBadge">
+                                <i class="fa-solid fa-shield-check"></i> Quality Audit Score: <span id="auditScoreVal">--</span>/100
+                            </div>
+                            <div class="audit-summary-text" id="auditFeedbackText">
+                                Reviewer Agent audited content for conciseness, tone, and duplication.
+                            </div>
+                        </div>
+                        <div class="audit-issues-list" id="auditIssuesList">
+                            <!-- Dynamic Audit Issues -->
+                        </div>
+                    </div>
+
+                    <div class="slides-header-bar hidden" id="slidesHeaderBar">
+                        <div>
+                            <h3>Slide Content & Next Steps Review</h3>
+                            <div id="savedFilePath" class="file-path-badge hidden"></div>
+                        </div>
+                        <div class="slides-header-actions">
+                            <button id="compilePptxBtn" class="btn btn-primary glow-btn" onclick="handleApproveContentAndBuildPptx()">
+                                <i class="fa-solid fa-file-powerpoint"></i> Approve Content & Build PowerPoint (.pptx)
+                            </button>
+                            <a id="downloadPptxBtn" href="#" download target="_blank" class="btn btn-success glow-btn hidden">
+                                <i class="fa-solid fa-download"></i> Download PowerPoint (.pptx)
+                            </a>
+                        </div>
+                    </div>
+                    <div class="slides-preview-grid" id="slidesPreviewGrid">
+                        <!-- Dynamic Slide Cards Inserted Here -->
+                    </div>
+                </div>
+
+                <!-- Tab Content: Live Logs -->
+                <div class="tab-content" id="logsTabContent">
+                    <div class="logs-console" id="logsConsole">
+                        <p class="log-line info">[System] Multi-Agent LangGraph Engine initialized.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Regenerate Slide Modal -->
+    <div class="modal-backdrop hidden" id="regenModal">
+        <div class="modal-card glass-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-rotate"></i> Regenerate Slide Content</h3>
+                <button class="icon-btn" onclick="closeRegenModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <p>Provide specific feedback instructions for the Content Agent to re-draft slide <strong id="regenSlideNum">#1</strong>:</p>
+                <textarea id="regenFeedbackInput" class="custom-textarea" rows="4" placeholder="e.g. Add 2 bullet points on market growth percentages and emphasize key financial risks."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeRegenModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitSlideRegeneration()">Regenerate Slide</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
