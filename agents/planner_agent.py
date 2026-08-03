@@ -12,6 +12,11 @@ from agents.llm_utils import llm_service
 def planner_agent(state: PresentationState) -> PresentationState:
     state["current_step"] = "Planner Agent: Slide Outline Generation"
     state["progress_percentage"] = 30
+
+    if state.get("outline"):
+        state["logs"].append("Using provided presentation outline.")
+        return state
+
     state["logs"].append("Analyzing document key themes and generating slide outline...")
 
     parsed_doc = state.get("parsed_doc", {})

@@ -91,6 +91,8 @@ async function handleFileUpload(file) {
         document.getElementById("uploadContent").classList.add("hidden");
         document.getElementById("fileLoadedView").classList.remove("hidden");
         document.getElementById("generateBtn").disabled = false;
+        const fullBtn = document.getElementById("generateFullBtn");
+        if (fullBtn) fullBtn.disabled = false;
 
         logConsole(`Successfully indexed document '${data.filename}' (ID: ${data.document_id}).`, "success");
     } catch (err) {
@@ -107,6 +109,8 @@ function resetFileSelection(e) {
     document.getElementById("uploadContent").classList.remove("hidden");
     document.getElementById("fileLoadedView").classList.add("hidden");
     document.getElementById("generateBtn").disabled = true;
+    const fullBtn = document.getElementById("generateFullBtn");
+    if (fullBtn) fullBtn.disabled = true;
     document.getElementById("outlineEditorView").classList.add("hidden");
     document.getElementById("outlineEmptyState").classList.remove("hidden");
 }
@@ -200,14 +204,15 @@ function addNewSlideToOutline() {
     renderOutlineEditor(currentOutline);
 }
 
-/* Step 2: Trigger Full Multi-Agent Workflow */
-async function handleApproveOutlineAndGenerate() {
-    if (!currentOutline || !currentDocumentId) return;
+/* Trigger Full One-Click Multi-Agent Workflow */
+async function handleFullGeneration() {
+    if (!currentDocumentId) return;
 
-    const numSlides = currentOutline.slides.length;
+    const numSlides = parseInt(document.getElementById("numSlidesSelect").value);
     const llmModel = document.getElementById("llmSelect").value;
 
-    logConsole("Outline approved! Triggering full Multi-Agent Presentation Graph...", "info");
+    logConsole("Triggering end-to-end Multi-Agent Presentation Graph...", "info");
+    updateNodeStatus("doc_parser", "active");
 
     try {
         const resp = await fetch("/api/generate-presentation", {
@@ -232,6 +237,12 @@ async function handleApproveOutlineAndGenerate() {
         logConsole(`Error triggering generation: ${err.message}`, "error");
         alert("Error starting presentation workflow: " + err.message);
     }
+}
+
+/* Step 2: Trigger Full Multi-Agent Workflow from Outline */
+async function handleApproveOutlineAndGenerate() {
+    if (!currentDocumentId) return;
+    await handleFullGeneration();
 }
 
 /* Polling Execution Progress */
@@ -280,6 +291,15 @@ function startPollingTaskStatus(taskId) {
                 document.getElementById("pipelineStepLabel").innerText = "Completed!";
                 logConsole("PowerPoint presentation deck compiled successfully!", "success");
 
+                if (data.outline) {
+                    currentOutline = data.outline;
+                    renderOutlineEditor(currentOutline);
+                }
+
+                if (data.review_report) {
+                    renderReviewAuditCard(data.review_report);
+                }
+
                 document.getElementById("slidesHeaderBar").classList.remove("hidden");
                 document.getElementById("compilePptxBtn").classList.add("hidden");
 
@@ -322,11 +342,23 @@ function updateNodeFlowByStep(stepName) {
         "PowerPoint Agent: PPTX File Rendering": "pptx"
     };
 
+    if (stepName === "Completed") {
+        nodes.forEach(id => {
+            const el = document.getElementById(`node-${id}`);
+            if (el) {
+                el.classList.add("completed");
+                el.classList.remove("active");
+            }
+        });
+        return;
+    }
+
     const activeNodeId = stepMap[stepName];
     if (activeNodeId) {
         let reachedActive = false;
         nodes.forEach(id => {
             const el = document.getElementById(`node-${id}`);
+            if (!el) return;
             if (id === activeNodeId) {
                 el.classList.add("active");
                 el.classList.remove("completed");

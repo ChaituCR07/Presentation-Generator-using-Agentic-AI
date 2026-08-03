@@ -34,26 +34,39 @@ router = APIRouter(prefix="/api")
 # In-memory Task store for background execution updates
 TASKS_STORE: Dict[str, Dict[str, Any]] = {}
 
-def run_content_draft_task(task_id: str, state_payload: Dict[str, Any]):
+def run_full_presentation_task(task_id: str, state_payload: Dict[str, Any]):
     TASKS_STORE[task_id]["status"] = "processing"
     
     try:
-        # Stream or invoke LangGraph content workflow graph (up to Quality Audit)
-        final_state = content_workflow_app.invoke(state_payload)
-        
-        TASKS_STORE[task_id]["status"] = "content_ready" if not final_state.get("error") else "failed"
-        TASKS_STORE[task_id]["current_step"] = "Reviewer Agent: Quality Audit Complete"
-        TASKS_STORE[task_id]["progress_percentage"] = 85
-        TASKS_STORE[task_id]["logs"] = final_state.get("logs", [])
-        TASKS_STORE[task_id]["outline"] = final_state.get("outline")
-        TASKS_STORE[task_id]["slides_content"] = final_state.get("slides_content")
-        TASKS_STORE[task_id]["review_report"] = final_state.get("review_report")
-        TASKS_STORE[task_id]["presentation_id"] = task_id
-        TASKS_STORE[task_id]["error"] = final_state.get("error")
+        final_state = dict(state_payload)
+        for output in presentation_app.stream(state_payload):
+            for node_name, node_state in output.items():
+                final_state.update(node_state)
+                TASKS_STORE[task_id]["current_step"] = node_state.get("current_step", node_name)
+                TASKS_STORE[task_id]["progress_percentage"] = node_state.get("progress_percentage", 50)
+                TASKS_STORE[task_id]["logs"] = node_state.get("logs", [])
+                TASKS_STORE[task_id]["outline"] = node_state.get("outline")
+                TASKS_STORE[task_id]["slides_content"] = node_state.get("slides_content")
+                TASKS_STORE[task_id]["review_report"] = node_state.get("review_report")
+                TASKS_STORE[task_id]["presentation_id"] = task_id
+                if node_state.get("output_pptx_path"):
+                    TASKS_STORE[task_id]["file_path"] = node_state.get("output_pptx_path")
+                    TASKS_STORE[task_id]["pptx_url"] = f"/api/presentations/{task_id}/download"
+
+        if final_state.get("error"):
+            TASKS_STORE[task_id]["status"] = "failed"
+            TASKS_STORE[task_id]["error"] = final_state.get("error")
+        else:
+            TASKS_STORE[task_id]["status"] = "completed"
+            TASKS_STORE[task_id]["current_step"] = "Completed"
+            TASKS_STORE[task_id]["progress_percentage"] = 100
+            TASKS_STORE[task_id]["presentation_id"] = task_id
+            if not TASKS_STORE[task_id].get("pptx_url"):
+                TASKS_STORE[task_id]["pptx_url"] = f"/api/presentations/{task_id}/download"
     except Exception as e:
         TASKS_STORE[task_id]["status"] = "failed"
         TASKS_STORE[task_id]["error"] = str(e)
-        TASKS_STORE[task_id]["logs"].append(f"CRITICAL ERROR: {str(e)}")
+        TASKS_STORE[task_id].setdefault("logs", []).append(f"CRITICAL ERROR: {str(e)}")
 
 @router.post("/upload")
 async def upload_pdf(file: UploadFile = File(...)):
@@ -169,7 +182,7 @@ async def generate_presentation(req: GeneratePresentationRequest, background_tas
         "logs": [f"Queued presentation generation task: {task_id}"]
     }
 
-    background_tasks.add_task(run_content_draft_task, task_id, initial_state)
+    background_tasks.add_task(run_full_presentation_task, task_id, initial_state)
 
     return {"task_id": task_id, "status": "queued"}
 

@@ -18,3 +18,12 @@ env/
 .DS_Store
 .vscode/
 .idea/
+
+# Large Data / Vector DB
+.chromadb/
+
+# Uploaded PDF 
+data/uploads/
+
+# Agent logs (optional - useful for debugging)
+logs/

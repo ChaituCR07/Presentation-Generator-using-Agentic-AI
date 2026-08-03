@@ -113,10 +113,15 @@
                     </select>
                 </div>
 
-                <!-- Primary Action Button -->
-                <button id="generateBtn" class="btn btn-primary btn-block glow-btn" disabled onclick="handleStartGeneration()">
-                    <i class="fa-solid fa-bolt"></i> Generate Presentation Outline
-                </button>
+                <!-- Primary Action Buttons -->
+                <div class="action-buttons-stack">
+                    <button id="generateFullBtn" class="btn btn-primary btn-block glow-btn" disabled onclick="handleFullGeneration()">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Full Presentation (.pptx)
+                    </button>
+                    <button id="generateBtn" class="btn btn-secondary btn-block btn-sm" disabled onclick="handleStartGeneration()" style="margin-top: 10px;">
+                        <i class="fa-solid fa-list-check"></i> Generate & Edit Outline First
+                    </button>
+                </div>
             </section>
 
             <!-- Right Panel: Agent Pipeline Monitor & Presentation Studio -->
