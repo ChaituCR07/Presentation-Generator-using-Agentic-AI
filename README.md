@@ -10,7 +10,7 @@ A production-ready AI Presentation Generation System that automatically converts
    - **Document Processing Agent**: Extracts PDF text, headers, and metadata, chunking content into ChromaDB vector store.
    - **Planner Agent**: Synthesizes core themes into a slide outline with assigned layout types.
    - **Content Agent**: Writes crisp executive slide content and speaker notes using RAG context retrieval.
-   - **Research Agent**: Verifies facts against source documents and attaches citations.
+   - **Research Agent**: Verifies facts against source documents and attaches citations along with reference papers.
    - **Image & Diagram Agent**: Generates visual prompts and diagram recommendations.
    - **Design Agent**: Selects theme color palettes and validates layout constraints.
    - **Reviewer Agent**: Performs quality audit (conciseness, flow, duplication check, quality score).
